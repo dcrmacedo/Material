@@ -86,6 +86,19 @@ tbody tr:hover td{background:#FAFBFC}
 .saldo.critico{color:var(--red)}
 .saldo.zerado{color:var(--purple)}
 
+/* PRODUCT IMAGE */
+.prod-thumb{width:44px;height:44px;border-radius:8px;object-fit:cover;border:1px solid var(--border);cursor:pointer;transition:transform 0.15s,box-shadow 0.15s;display:block}
+.prod-thumb:hover{transform:scale(1.08);box-shadow:var(--shadow-md)}
+.no-img{width:44px;height:44px;border-radius:8px;background:var(--surface-2);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;color:var(--text-3);font-size:1.1rem}
+
+/* LIGHTBOX */
+.lightbox{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.75);z-index:1000;align-items:center;justify-content:center;padding:24px}
+.lightbox.open{display:flex}
+.lightbox img{max-width:90vw;max-height:85vh;border-radius:var(--radius-lg);box-shadow:var(--shadow-lg);object-fit:contain}
+.lightbox-close{position:absolute;top:20px;right:24px;color:white;font-size:1.8rem;cursor:pointer;line-height:1;opacity:0.8;transition:opacity 0.15s}
+.lightbox-close:hover{opacity:1}
+.lightbox-name{position:absolute;bottom:20px;left:50%;transform:translateX(-50%);color:white;font-size:0.875rem;background:rgba(0,0,0,0.5);padding:6px 16px;border-radius:20px;white-space:nowrap;max-width:80vw;overflow:hidden;text-overflow:ellipsis}
+
 /* LOADING */
 .loading{text-align:center;padding:48px;color:var(--text-3)}
 .spinner{width:32px;height:32px;border:3px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin 0.8s linear infinite;margin:0 auto 12px}
@@ -181,6 +194,7 @@ tbody tr:hover td{background:#FAFBFC}
       <table>
         <thead>
           <tr>
+            <th>Img</th>
             <th>Código</th>
             <th>Produto</th>
             <th>Categoria</th>
@@ -190,7 +204,7 @@ tbody tr:hover td{background:#FAFBFC}
           </tr>
         </thead>
         <tbody id="tbody">
-          <tr><td colspan="6" class="empty">
+          <tr><td colspan="7" class="empty">
             <div class="loading">
               <div class="spinner"></div>
               Carregando produtos...
@@ -207,6 +221,13 @@ tbody tr:hover td{background:#FAFBFC}
   DCM — Gestão de Estoque · Página de consulta pública · Dados em tempo real
 </footer>
 
+<!-- LIGHTBOX -->
+<div class="lightbox" id="lightbox" onclick="closeLightbox(event)">
+  <span class="lightbox-close" onclick="closeLightbox()">&times;</span>
+  <img id="lightboxImg" src="" alt="">
+  <span class="lightbox-name" id="lightboxName"></span>
+</div>
+
 <script>
 const SUPABASE_URL = 'https://rmpvlkjkwxglpvtylvwi.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJtcHZsa2prd3hnbHB2dHlsdndpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzM1OTA1NzMsImV4cCI6MjA4OTE2NjU3M30.nGftghXYDGdC2ciz7dD-sJjLMb1d2K0H6-gnzkMTyJQ';
@@ -215,13 +236,40 @@ const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 let produtos = [];
 
 async function carregarProdutos() {
-  const { data, error } = await sb
+  // Tenta buscar com campo de imagem (nome pode variar)
+  let data, error;
+  // Tentativa 1: campo 'imagem'
+  ({ data, error } = await sb
     .from('produtos')
-    .select('codigo, nome, categoria, estoque_minimo, saldo_atual')
-    .order('nome');
+    .select('codigo, nome, categoria, estoque_minimo, saldo_atual, imagem')
+    .order('nome'));
 
   if (error) {
-    document.getElementById('tbody').innerHTML = '<tr><td colspan="6" class="empty">Erro ao carregar produtos. Tente novamente.</td></tr>';
+    // Tentativa 2: campo 'foto'
+    ({ data, error } = await sb
+      .from('produtos')
+      .select('codigo, nome, categoria, estoque_minimo, saldo_atual, foto')
+      .order('nome'));
+  }
+
+  if (error) {
+    // Sem imagem — busca só os campos básicos
+    ({ data, error } = await sb
+      .from('produtos')
+      .select('codigo, nome, categoria, estoque_minimo, saldo_atual')
+      .order('nome'));
+  }
+
+  // Normaliza campo de imagem para 'imagem_url' internamente
+  if (data) {
+    data = data.map(p => ({
+      ...p,
+      imagem_url: p.imagem_url || p.imagem || p.foto || null
+    }));
+  }
+
+  if (error) {
+    document.getElementById('tbody').innerHTML = '<tr><td colspan="7" class="empty">Erro ao carregar produtos. Tente novamente.</td></tr>';
     return;
   }
 
@@ -276,7 +324,7 @@ function filtrar() {
 
   const tbody = document.getElementById('tbody');
   if (!lista.length) {
-    tbody.innerHTML = '<tr><td colspan="6" class="empty">Nenhum produto encontrado com os filtros selecionados.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="7" class="empty">Nenhum produto encontrado com os filtros selecionados.</td></tr>';
     return;
   }
 
@@ -286,7 +334,11 @@ function filtrar() {
     const tagClass = status === 'zerado' ? 'tag-purple' : status === 'critico' ? 'tag-red' : 'tag-green';
     const tagLabel = status === 'zerado' ? 'Zerado' : status === 'critico' ? 'Crítico' : 'Normal';
     const saldoClass = status === 'zerado' ? 'zerado' : status === 'critico' ? 'critico' : 'ok';
+    const imgCell = p.imagem_url
+      ? `<img class="prod-thumb" src="${p.imagem_url}" alt="${p.nome||''}" loading="lazy" onclick="openLightbox('${p.imagem_url.replace(/'/g,"\\'")}','${(p.nome||'').replace(/'/g,"\\'")}',event)">`
+      : `<div class="no-img">📦</div>`;
     return '<tr>' +
+      '<td style="padding:8px 12px">' + imgCell + '</td>' +
       '<td><code style="font-family:\'DM Mono\',monospace;font-size:0.8rem;color:var(--text-2)">' + (p.codigo || '—') + '</code></td>' +
       '<td><strong>' + (p.nome || '') + '</strong></td>' +
       '<td>' + (p.categoria || '—') + '</td>' +
@@ -296,6 +348,19 @@ function filtrar() {
       '</tr>';
   }).join('');
 }
+
+function openLightbox(url, nome, e) {
+  e && e.stopPropagation();
+  document.getElementById('lightboxImg').src = url;
+  document.getElementById('lightboxName').textContent = nome;
+  document.getElementById('lightbox').classList.add('open');
+}
+function closeLightbox(e) {
+  if (!e || e.target === document.getElementById('lightbox') || e.currentTarget.classList.contains('lightbox-close')) {
+    document.getElementById('lightbox').classList.remove('open');
+  }
+}
+document.addEventListener('keydown', e => { if(e.key==='Escape') document.getElementById('lightbox').classList.remove('open'); });
 
 // Carrega ao abrir e atualiza a cada 2 minutos
 carregarProdutos();
