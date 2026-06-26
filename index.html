@@ -99,6 +99,19 @@ tbody tr:hover td{background:#FAFBFC}
 .lightbox-close:hover{opacity:1}
 .lightbox-name{position:absolute;bottom:20px;left:50%;transform:translateX(-50%);color:white;font-size:0.875rem;background:rgba(0,0,0,0.5);padding:6px 16px;border-radius:20px;white-space:nowrap;max-width:80vw;overflow:hidden;text-overflow:ellipsis}
 
+/* PAGINATION */
+.pagination-bar{display:flex;align-items:center;justify-content:space-between;padding:12px 20px;border-top:1px solid var(--border);flex-wrap:wrap;gap:10px}
+.pagination-info{font-size:0.8rem;color:var(--text-2);white-space:nowrap}
+.pagination-info strong{color:var(--text)}
+.pagination-pages{display:flex;align-items:center;gap:4px}
+.pg-btn{min-width:32px;height:32px;padding:0 6px;border:1px solid var(--border);background:var(--surface);border-radius:8px;font-family:inherit;font-size:0.82rem;color:var(--text-2);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all 0.15s;font-weight:500}
+.pg-btn:hover:not(:disabled){border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+.pg-btn.active{background:var(--accent);border-color:var(--accent);color:white;font-weight:600}
+.pg-btn:disabled{opacity:0.35;cursor:not-allowed}
+.pg-ellipsis{color:var(--text-3);padding:0 4px;font-size:0.82rem}
+.per-page-wrap{display:flex;align-items:center;gap:8px;font-size:0.8rem;color:var(--text-2)}
+.per-page-wrap select{padding:5px 28px 5px 10px;font-size:0.8rem;background-size:10px;background-position:right 8px center}
+
 /* LOADING */
 .loading{text-align:center;padding:48px;color:var(--text-3)}
 .spinner{width:32px;height:32px;border:3px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin 0.8s linear infinite;margin:0 auto 12px}
@@ -212,10 +225,21 @@ tbody tr:hover td{background:#FAFBFC}
           </td></tr>
         </tbody>
       </table>
+    </div><!-- end table-wrap -->
+    <!-- PAGINATION -->
+    <div class="pagination-bar" id="paginationBar">
+      <span class="pagination-info" id="pgInfo"></span>
+      <div class="pagination-pages" id="pgPages"></div>
+      <div class="per-page-wrap">
+        por página
+        <select id="perPageSelect" onchange="mudarPorPagina()">
+          <option value="25">25</option>
+          <option value="50">50</option>
+          <option value="100">100</option>
+        </select>
+      </div>
     </div>
-  </div>
-
-</main>
+  </div><!-- end table-card -->
 
 <footer class="footer">
   DCM — Gestão de Estoque · Página de consulta pública · Dados em tempo real
@@ -234,6 +258,9 @@ const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBh
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 let produtos = [];
+let listaFiltrada = [];
+let paginaAtual = 1;
+let porPagina = 25;
 
 async function carregarProdutos() {
   // Tenta buscar com campo de imagem (nome pode variar)
@@ -313,22 +340,101 @@ function filtrar() {
   const cat   = document.getElementById('filterCategoria').value;
   const st    = document.getElementById('filterStatus').value;
 
-  const lista = produtos.filter(p => {
+  listaFiltrada = produtos.filter(p => {
     if (busca && !(p.nome || '').toLowerCase().includes(busca) && !(p.codigo || '').toLowerCase().includes(busca)) return false;
     if (cat && p.categoria !== cat) return false;
     if (st && getStatus(p) !== st) return false;
     return true;
   });
 
-  document.getElementById('tableCount').textContent = lista.length + ' produto(s)';
+  paginaAtual = 1;
+  renderPagina();
+}
 
+function mudarPorPagina() {
+  porPagina = parseInt(document.getElementById('perPageSelect').value);
+  paginaAtual = 1;
+  renderPagina();
+}
+
+function irParaPagina(p) {
+  const totalPgs = Math.ceil(listaFiltrada.length / porPagina);
+  if (p < 1 || p > totalPgs) return;
+  paginaAtual = p;
+  renderPagina();
+  document.querySelector('.table-card').scrollIntoView({behavior:'smooth', block:'start'});
+}
+
+function renderPagina() {
+  const total = listaFiltrada.length;
+  const totalPgs = Math.max(1, Math.ceil(total / porPagina));
+  const inicio = (paginaAtual - 1) * porPagina;
+  const fim = Math.min(inicio + porPagina, total);
+  const pagina = listaFiltrada.slice(inicio, fim);
+
+  document.getElementById('tableCount').textContent = total + ' produto(s)';
+
+  // Info
+  if (total === 0) {
+    document.getElementById('pgInfo').innerHTML = '';
+  } else {
+    document.getElementById('pgInfo').innerHTML =
+      'Exibindo <strong>' + (inicio + 1) + '–' + fim + '</strong> de <strong>' + total + '</strong>';
+  }
+
+  // Botões de página
+  const pgPages = document.getElementById('pgPages');
+  pgPages.innerHTML = '';
+  if (totalPgs <= 1) { document.getElementById('paginationBar').style.display = total ? 'flex' : 'none'; }
+  else { document.getElementById('paginationBar').style.display = 'flex'; }
+
+  function btn(label, page, active, disabled, isArrow) {
+    const b = document.createElement('button');
+    b.className = 'pg-btn' + (active ? ' active' : '');
+    b.innerHTML = label;
+    b.disabled = disabled;
+    if (!disabled && !active) b.onclick = () => irParaPagina(page);
+    else if (active) b.onclick = () => {};
+    return b;
+  }
+
+  // Anterior
+  pgPages.appendChild(btn('‹', paginaAtual - 1, false, paginaAtual === 1, true));
+
+  // Páginas com reticências
+  const range = [];
+  if (totalPgs <= 7) {
+    for (let i = 1; i <= totalPgs; i++) range.push(i);
+  } else {
+    range.push(1);
+    if (paginaAtual > 3) range.push('...');
+    for (let i = Math.max(2, paginaAtual - 1); i <= Math.min(totalPgs - 1, paginaAtual + 1); i++) range.push(i);
+    if (paginaAtual < totalPgs - 2) range.push('...');
+    range.push(totalPgs);
+  }
+
+  range.forEach(r => {
+    if (r === '...') {
+      const s = document.createElement('span');
+      s.className = 'pg-ellipsis';
+      s.textContent = '…';
+      pgPages.appendChild(s);
+    } else {
+      pgPages.appendChild(btn(r, r, r === paginaAtual, false, false));
+    }
+  });
+
+  // Próximo
+  pgPages.appendChild(btn('›', paginaAtual + 1, false, paginaAtual === totalPgs, true));
+
+  // Tabela
   const tbody = document.getElementById('tbody');
-  if (!lista.length) {
+  if (!total) {
     tbody.innerHTML = '<tr><td colspan="7" class="empty">Nenhum produto encontrado com os filtros selecionados.</td></tr>';
     return;
   }
 
-  tbody.innerHTML = lista.map(p => {
+  tbody.innerHTML = pagina.map(p => {
     const saldo  = p.saldo_atual || 0;
     const status = getStatus(p);
     const tagClass = status === 'zerado' ? 'tag-purple' : status === 'critico' ? 'tag-red' : 'tag-green';
