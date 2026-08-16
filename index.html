@@ -15,7 +15,7 @@
   --accent:#3B82F6;--accent-soft:#EFF6FF;--accent-hover:#2563EB;
   --green:#10B981;--green-soft:#ECFDF5;
   --red:#EF4444;--red-soft:#FEF2F2;
-  --purple:#8B5CF6;--purple-soft:#F5F3FF;
+  --red:#df2121;--purple-soft:#F5F3FF;
   --amber:#F59E0B;--amber-soft:#FFFBEB;
   --radius:10px;--radius-lg:14px;
   --shadow:0 1px 3px rgba(0,0,0,0.07),0 1px 2px rgba(0,0,0,0.05);
@@ -148,26 +148,6 @@ tbody tr:hover td{background:#FAFBFC}
 
 <main class="main">
 
-  <!-- STATS -->
-  <div class="stats">
-    <div class="stat-card">
-      <div class="stat-icon blue">📦</div>
-      <div><div class="stat-value" id="statTotal">—</div><div class="stat-label">Total de produtos</div></div>
-    </div>
-    <div class="stat-card">
-      <div class="stat-icon green">✅</div>
-      <div><div class="stat-value" id="statNormal">—</div><div class="stat-label">Em estoque normal</div></div>
-    </div>
-    <div class="stat-card">
-      <div class="stat-icon red">⚠️</div>
-      <div><div class="stat-value" id="statCritico">—</div><div class="stat-label">Estoque crítico</div></div>
-    </div>
-    <div class="stat-card">
-      <div class="stat-icon purple">🚫</div>
-      <div><div class="stat-value" id="statZerado">—</div><div class="stat-label">Zerados</div></div>
-    </div>
-  </div>
-
   <!-- SEARCH -->
   <div class="search-area">
     <h2>
@@ -211,13 +191,12 @@ tbody tr:hover td{background:#FAFBFC}
             <th>Código</th>
             <th>Produto</th>
             <th>Categoria</th>
-            <th>Estoque Mín.</th>
             <th>Saldo Atual</th>
             <th>Status</th>
           </tr>
         </thead>
         <tbody id="tbody">
-          <tr><td colspan="7" class="empty">
+          <tr><td colspan="6" class="empty">
             <div class="loading">
               <div class="spinner"></div>
               Carregando produtos...
@@ -296,7 +275,7 @@ async function carregarProdutos() {
   }
 
   if (error) {
-    document.getElementById('tbody').innerHTML = '<tr><td colspan="7" class="empty">Erro ao carregar produtos. Tente novamente.</td></tr>';
+    document.getElementById('tbody').innerHTML = '<tr><td colspan="6" class="empty">Erro ao carregar produtos. Tente novamente.</td></tr>';
     return;
   }
 
@@ -314,7 +293,6 @@ async function carregarProdutos() {
   });
   sel.value = valAtual;
 
-  atualizarStats();
   filtrar();
 
   const now = new Date();
@@ -326,13 +304,6 @@ function getStatus(p) {
   if (saldo === 0) return 'zerado';
   if (saldo <= (p.estoque_minimo || 0)) return 'critico';
   return 'normal';
-}
-
-function atualizarStats() {
-  document.getElementById('statTotal').textContent = produtos.length;
-  document.getElementById('statNormal').textContent = produtos.filter(p => getStatus(p) === 'normal').length;
-  document.getElementById('statCritico').textContent = produtos.filter(p => getStatus(p) === 'critico').length;
-  document.getElementById('statZerado').textContent = produtos.filter(p => getStatus(p) === 'zerado').length;
 }
 
 function filtrar() {
@@ -430,7 +401,7 @@ function renderPagina() {
   // Tabela
   const tbody = document.getElementById('tbody');
   if (!total) {
-    tbody.innerHTML = '<tr><td colspan="7" class="empty">Nenhum produto encontrado com os filtros selecionados.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="6" class="empty">Nenhum produto encontrado com os filtros selecionados.</td></tr>';
     return;
   }
 
@@ -442,13 +413,12 @@ function renderPagina() {
     const saldoClass = status === 'zerado' ? 'zerado' : status === 'critico' ? 'critico' : 'ok';
     const imgCell = p.imagem_url
       ? `<img class="prod-thumb" src="${p.imagem_url}" alt="${p.nome||''}" loading="lazy" onclick="openLightbox('${p.imagem_url.replace(/'/g,"\\'")}','${(p.nome||'').replace(/'/g,"\\'")}',event)">`
-      : `<div class="no-img">📦</div>`;
+      : `<div class="no-img"></div>`;
     return '<tr>' +
       '<td style="padding:8px 12px">' + imgCell + '</td>' +
       '<td><code style="font-family:\'DM Mono\',monospace;font-size:0.8rem;color:var(--text-2)">' + (p.codigo || '—') + '</code></td>' +
       '<td><strong>' + (p.nome || '') + '</strong></td>' +
       '<td>' + (p.categoria || '—') + '</td>' +
-      '<td style="text-align:center;color:var(--text-2)">' + (p.estoque_minimo || 0) + '</td>' +
       '<td style="text-align:center"><span class="saldo ' + saldoClass + '">' + saldo + '</span></td>' +
       '<td><span class="tag ' + tagClass + '">' + tagLabel + '</span></td>' +
       '</tr>';
