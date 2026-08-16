@@ -15,7 +15,7 @@
   --accent:#3B82F6;--accent-soft:#EFF6FF;--accent-hover:#2563EB;
   --green:#10B981;--green-soft:#ECFDF5;
   --red:#EF4444;--red-soft:#FEF2F2;
-  --red:#df2121;--purple-soft:#F5F3FF;
+  --purple:#8B5CF6;--purple-soft:#F5F3FF;
   --amber:#F59E0B;--amber-soft:#FFFBEB;
   --radius:10px;--radius-lg:14px;
   --shadow:0 1px 3px rgba(0,0,0,0.07),0 1px 2px rgba(0,0,0,0.05);
@@ -83,8 +83,8 @@ tbody tr:hover td{background:#FAFBFC}
 /* SALDO */
 .saldo{font-weight:700;font-family:'DM Mono',monospace;font-size:0.95rem}
 .saldo.ok{color:var(--green)}
-.saldo.critico{color:var(--red)}
-.saldo.zerado{color:var(--purple)}
+.saldo.critico{color:var(--amber)}
+.saldo.zerado{color:var(--red)}
 
 /* PRODUCT IMAGE */
 .prod-thumb{width:44px;height:44px;border-radius:8px;object-fit:cover;border:1px solid var(--border);cursor:pointer;transition:transform 0.15s,box-shadow 0.15s;display:block}
@@ -408,7 +408,7 @@ function renderPagina() {
   tbody.innerHTML = pagina.map(p => {
     const saldo  = p.saldo_atual || 0;
     const status = getStatus(p);
-    const tagClass = status === 'zerado' ? 'tag-purple' : status === 'critico' ? 'tag-red' : 'tag-green';
+    const tagClass = status === 'zerado' ? 'tag-red' : status === 'critico' ? 'tag-amber' : 'tag-green';
     const tagLabel = status === 'zerado' ? 'Zerado' : status === 'critico' ? 'Crítico' : 'Normal';
     const saldoClass = status === 'zerado' ? 'zerado' : status === 'critico' ? 'critico' : 'ok';
     const imgCell = p.imagem_url
